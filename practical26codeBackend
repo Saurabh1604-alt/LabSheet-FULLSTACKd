@@ -1,0 +1,30 @@
+//backend 
+
+import asyncio
+from collections import defaultdict
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+
+app = FastAPI()
+app.add_middleware(CORSMiddleware, allow_origins=["*"])
+queues = defaultdict(list)
+
+@app.get("/orders/{oid}/stream")
+async def stream(oid: str):
+    q = asyncio.Queue()
+    queues[oid].append(q)
+
+    async def gen():
+        try:
+            while True:
+                yield f"event: status\ndata: {await q.get()}\n\n"
+        finally:
+            queues[oid].remove(q)
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+@app.post("/orders/{oid}/status")
+async def update(oid: str, status: str):
+    for q in queues[oid]:
+        await q.put(status)
