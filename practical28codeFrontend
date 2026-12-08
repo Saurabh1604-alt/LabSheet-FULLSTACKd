@@ -1,0 +1,14 @@
+import { useEffect, useState } from "react";
+
+export default function OrderStatus({ orderId }) {
+  const [status, setStatus] = useState("Connecting...");
+
+  useEffect(() => {
+    const es = new EventSource(`http://localhost:8080/orders/${orderId}/stream`);
+    es.addEventListener("status", (e) => setStatus(e.data));
+    es.onerror = () => setStatus("Reconnecting...");
+    return () => es.close();
+  }, [orderId]);
+
+  return <p>Order #{orderId}: <b>{status}</b></p>;
+}
